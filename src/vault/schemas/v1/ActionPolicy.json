@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://bbta/schemas/v1/ActionPolicy.json",
+  "title": "ActionPolicy v1.0.0",
+  "description": "Allow/deny rules for elements and outcomes. v1 schema is forward-compatible — fields not present (outcome-deny, circuit-breaker, per-env overrides) ship at M8.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "denyKeywordPatterns", "denyAriaLabelPatterns", "allowOverrides"],
+  "properties": {
+    "version": { "const": "1.0.0" },
+    "denyKeywordPatterns": {
+      "type": "array",
+      "description": "Default-deny by visible text content (case-insensitive).",
+      "items": { "type": "string" }
+    },
+    "denyAriaLabelPatterns": {
+      "type": "array",
+      "description": "Default-deny by aria-label content (catches icon-only destructive buttons).",
+      "items": { "type": "string" }
+    },
+    "allowOverrides": {
+      "type": "array",
+      "description": "Explicit allow-list of CSS selectors that bypass deny rules.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["selector"],
+        "properties": {
+          "selector": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "denyOverrides": {
+      "type": "array",
+      "description": "Explicit deny by CSS selector (in addition to keyword patterns).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["selector"],
+        "properties": {
+          "selector": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string" }
+        }
+      }
+    }
+  }
+}

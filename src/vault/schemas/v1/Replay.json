@@ -1,0 +1,111 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://bbta/schemas/v1/Replay.json",
+  "title": "Replay v1.1.0",
+  "description": "Replay artifact for one probe/explore/regress run step. Driver-agnostic: both InterceptorDriver and agent-browser-driver emit and consume this shape. v1.1 (M6) adds an optional thin actions[] array recording what was attempted during the step — used by M7+ step-by-step replay execution. Old v1.0 entries on disk remain valid.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "kind", "runId", "startedAt", "completedAt", "url", "snapshot", "events"],
+  "properties": {
+    "version": { "enum": ["1.0.0", "1.1.0"] },
+    "kind": { "enum": ["probe", "explore-step", "regress-step"] },
+    "runId": { "type": "string", "minLength": 1 },
+    "driver": { "type": "string", "description": "Adapter name that produced this artifact (e.g. 'interceptor', 'agent-browser')." },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "completedAt": { "type": "string", "format": "date-time" },
+    "url": { "type": "string", "format": "uri" },
+    "correlationId": { "type": ["string", "null"] },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "capturedAt", "domSummary", "textSummary", "network"],
+      "properties": {
+        "url": { "type": "string" },
+        "title": { "type": ["string", "null"] },
+        "capturedAt": { "type": "string", "format": "date-time" },
+        "domSummary": { "type": "string" },
+        "textSummary": { "type": "string" },
+        "screenshotPath": { "type": ["string", "null"] },
+        "network": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url", "method"],
+            "properties": {
+              "url": { "type": "string" },
+              "method": { "type": "string" },
+              "status": { "type": "integer" },
+              "startedAt": { "type": "string", "format": "date-time" },
+              "durationMs": { "type": "number" },
+              "initiator": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "description": "v1.1+: thin trail of actions attempted during the step. References per-step replay artifacts by sequence for full observation data. Empty/absent in v1.0 entries.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["selector", "action"],
+        "properties": {
+          "selector": { "type": "string", "minLength": 1 },
+          "action": { "enum": ["click", "fill", "submit", "navigate"] },
+          "value": { "type": "string" },
+          "urlAfter": { "type": "string" },
+          "errorCountDelta": { "type": "integer", "minimum": 0 },
+          "warningCountDelta": { "type": "integer", "minimum": 0 },
+          "uncaughtCountDelta": { "type": "integer", "minimum": 0 },
+          "ok": { "type": "boolean" },
+          "error": { "type": "string" }
+        }
+      }
+    },
+    "events": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bookkeeping", "errors", "warnings", "uncaught"],
+      "properties": {
+        "bookkeeping": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["installedAt", "correlationId", "errorCount", "warningCount", "uncaughtCount"],
+          "properties": {
+            "installedAt": { "type": "string", "format": "date-time" },
+            "correlationId": { "type": ["string", "null"] },
+            "errorCount": { "type": "integer", "minimum": 0 },
+            "warningCount": { "type": "integer", "minimum": 0 },
+            "uncaughtCount": { "type": "integer", "minimum": 0 },
+            "mutationCount": { "type": "integer", "minimum": 0, "description": "Iter 18.2: page-side MutationObserver mutation record count since install. Optional/additive — old Replay artifacts without the field validate; readers default to 0." },
+            "network4xxCount": { "type": "integer", "minimum": 0, "description": "Iter 24: count of 4xx-status fetch+XHR responses observed since install (captureScript fetch+XHR proxy). Optional/additive." },
+            "network5xxCount": { "type": "integer", "minimum": 0, "description": "Iter 24: count of 5xx-status fetch+XHR responses observed since install. Optional/additive." },
+            "network2xxCount": { "type": "integer", "minimum": 0, "description": "Iter 31: count of 2xx-status fetch+XHR responses observed since install. Used by dead-end oracle's positive-signal OR (closes iter-28 silent-200-POST false-positive class). Optional/additive — pre-iter-31 Replay artifacts validate without the field." },
+            "network3xxCount": { "type": "integer", "minimum": 0, "description": "Iter 31: count of 3xx-status fetch+XHR responses observed since install. Same role as network2xxCount in the dead-end positive-signal OR. Optional/additive." }
+          }
+        },
+        "errors": { "$ref": "#/definitions/EventArray" },
+        "warnings": { "$ref": "#/definitions/EventArray" },
+        "uncaught": { "$ref": "#/definitions/EventArray" }
+      }
+    }
+  },
+  "definitions": {
+    "EventArray": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ts", "correlationId", "message"],
+        "properties": {
+          "ts": { "type": "number" },
+          "correlationId": { "type": ["string", "null"] },
+          "message": { "type": "string" },
+          "stack": { "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://bbta/schemas/v1/Run.json",
+  "title": "Run v1.0.0",
+  "description": "Per-run summary written at completion of probe/explore/regress. Lives at Runs/<runId>/run.json. Coverage reads the directory of summaries to compute trends without scanning every step's replay.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "runId", "mode", "appSlug", "startedAt", "completedAt", "pagesVisited", "statesDiscovered", "defectsFound"],
+  "properties": {
+    "version": { "const": "1.0.0" },
+    "runId": { "type": "string", "minLength": 1 },
+    "mode": { "enum": ["probe", "explore", "regress"] },
+    "appSlug": { "type": "string", "minLength": 1 },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "completedAt": { "type": "string", "format": "date-time" },
+    "elapsedMs": { "type": "integer", "minimum": 0 },
+    "pagesVisited": { "type": "integer", "minimum": 0 },
+    "statesDiscovered": { "type": "integer", "minimum": 0 },
+    "priorStateCount": { "type": "integer", "minimum": 0, "description": "States already in SiteMap before this run; novelDelta = statesDiscovered - priorStateCount." },
+    "novelDelta": { "type": "integer", "minimum": 0, "description": "New states discovered by this run (statesDiscovered - priorStateCount). Coverage uses this for novel-rate trend." },
+    "novelStateRate": { "type": "number", "minimum": 0, "description": "novelDelta / pagesVisited; 0 when pagesVisited == 0." },
+    "defectsFound": { "type": "integer", "minimum": 0 },
+    "interactiveElementsDiscovered": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Total interactive elements observed across all pages visited this run (sum of |state.interactiveElements| over visited states; deduplicated by elementIdentifier). M8+; pre-M8 entries do not have this field."
+    },
+    "interactiveElementsExercised": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Distinct interactive elements whose exercise attempt outcome === 'ok' this run, deduped by elementIdentifier. M8 iter 12+; pre-iter-12 entries do not have this field. NOTE per Advisor: this is ATTEMPTED-exercise (act path succeeded), not observed-effect coverage. Iter 13+ will add a paired meaningfulExerciseRatio for post-exercise observation."
+    },
+    "stopReason": {
+      "type": "string",
+      "description": "Why the run halted (mode-specific, e.g. 'queue-empty', 'max-pages-reached', 'budget-exhausted', 'flows-complete', 'flow-error')."
+    },
+    "flowsRun": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["flowId", "stepCount", "durationMs", "outcome"],
+        "properties": {
+          "flowId": { "type": "string" },
+          "flowName": { "type": "string" },
+          "stepCount": { "type": "integer", "minimum": 0 },
+          "durationMs": { "type": "integer", "minimum": 0 },
+          "baselineDurationMs": { "type": "number" },
+          "durationRatio": { "type": "number", "description": "durationMs / baselineDurationMs when baseline present." },
+          "outcome": { "enum": ["passed", "drifted", "failed", "no-baseline"] },
+          "defectsFound": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,199 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://bbta/schemas/v1/SiteMap.json",
+  "title": "SiteMap v1.0.0",
+  "description": "Discovered URLs and observable state transitions. States are keyed by state-hash, NOT by URL — same URL with different observable state (e.g. /cart empty vs /cart with items) is two different states.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "appSlug", "baseUrl", "states"],
+  "properties": {
+    "version": { "const": "1.0.0" },
+    "appSlug": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "baseUrl": { "type": "string", "format": "uri" },
+    "states": {
+      "type": "object",
+      "description": "Keyed by state-hash. State-hash derivation locked in M3+ when oracles need it; M1 ships empty.",
+      "patternProperties": {
+        "^[a-zA-Z0-9_-]+$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url", "discoveredAt"],
+          "properties": {
+            "url": { "type": "string", "format": "uri" },
+            "title": { "type": "string" },
+            "discoveredAt": { "type": "string", "format": "date-time" },
+            "lastSeen": { "type": "string", "format": "date-time" },
+            "transitions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["toState", "action"],
+                "properties": {
+                  "toState": { "type": "string" },
+                  "action": { "type": "string" }
+                }
+              }
+            },
+            "interactiveElements": {
+              "type": "array",
+              "description": "Interactive elements observed in this state's DOM tree at last visit. Discovered by M8+ Explore via src/coverage/elementDiscovery.ts. Optional and additive — M2-M7 vault entries do not have this field and remain valid.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["ref", "kind"],
+                "properties": {
+                  "ref": { "type": "string", "description": "Interceptor session ref like 'e1'. Not stable across runs; use elementIdentifier() for cross-run dedup. Iter 23: hidden-supplement entries synthesize refs prefixed with 'h' (e.g. 'h0', 'h1') to avoid collision with Interceptor's 'eN' namespace." },
+                  "kind": { "enum": ["link", "textbox", "button", "combobox"] },
+                  "label": { "type": ["string", "null"] },
+                  "attributes": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" }
+                  },
+                  "visibility": {
+                    "enum": ["visible", "hidden"],
+                    "description": "Iter 23: visibility provenance. Present iff the element was discovered via queryHiddenInteractives (the eval-bridge supplement to Interceptor's inspect tree). Absence is interpreted as visible by all downstream consumers."
+                  },
+                  "hiddenReason": {
+                    "enum": ["display:none", "visibility:hidden", "opacity:0", "aria-hidden"],
+                    "description": "Iter 23: present iff visibility==='hidden'. One of the four closed-enum reasons the getComputedStyle()-based predicate matched. Order in the page-side script is canonical (display:none > visibility:hidden > opacity:0 > aria-hidden); first match wins."
+                  }
+                }
+              }
+            },
+            "exercised": {
+              "type": "array",
+              "description": "Element exercise attempts on the latest Explore visit (M8 iter 12+). Each attempt carries the canonical elementId, a closed-enum outcome, paired timestamps for event-window slicing, and (iter 13+) eventCursorBefore/After + oracleResults so iter 14+ post-exercise oracle observation can separate ok-no-effect from staleRef-silent-miss. Optional and additive — M8 iter 11 entries without it remain valid.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["elementId", "kind", "outcome", "attemptStartedAt", "attemptEndedAt"],
+                "properties": {
+                  "elementId": { "type": "string", "description": "Canonical cross-run identifier from elementIdentifier()." },
+                  "kind": { "enum": ["link", "textbox", "button", "combobox"] },
+                  "outcome": { "enum": ["ok", "staleRef", "filterRejected", "actError", "unsupportedKind", "navigationAbort", "timeoutExceeded", "hiddenSkipped"], "description": "Iter 23: closed enum extended 7→8 with hiddenSkipped (visibility-aware discovery short-circuit). Earlier-iter SiteMap entries used the 7-value enum; additive 8th value is backcompat." },
+                  "valueUsed": { "type": ["string", "null"], "description": "Value substituted into a textbox fill, if any." },
+                  "newUrl": { "type": "string", "format": "uri", "description": "New URL if act() reported navigation." },
+                  "error": { "type": "string", "description": "Error message when outcome is staleRef, actError, or timeoutExceeded." },
+                  "runId": { "type": "string", "description": "Iter 12 backfill: run id this attempt happened in, for run-scoped oracle joins." },
+                  "attemptStartedAt": { "type": "string", "format": "date-time", "description": "Iter 12 backfill: captured right before driver.act() — start cursor for event-window slicing." },
+                  "attemptEndedAt": { "type": "string", "format": "date-time", "description": "Iter 12 backfill: captured right after driver.act() returns/throws (and quiescence settle delay completes) — end cursor for event-window slicing." },
+                  "errorCursorBefore": { "type": "integer", "minimum": 0, "description": "Iter 13 plumbing (Advisor post-BUILD): captured-events errorCount BEFORE driver.act(). Per-class split (vs the original iter-13 scalar sum) lets iter-14 console-error oracle read errors in isolation without warning noise." },
+                  "errorCursorAfter": { "type": "integer", "minimum": 0, "description": "Same errorCount AFTER act() + settle. Delta is the console.error count fired during the act window." },
+                  "warningCursorBefore": { "type": "integer", "minimum": 0, "description": "Iter 13: warningCount before act." },
+                  "warningCursorAfter": { "type": "integer", "minimum": 0, "description": "Iter 13: warningCount after act + settle." },
+                  "uncaughtCursorBefore": { "type": "integer", "minimum": 0, "description": "Iter 13: uncaughtCount before act." },
+                  "uncaughtCursorAfter": { "type": "integer", "minimum": 0, "description": "Iter 13: uncaughtCount after act + settle." },
+                  "mutationCursorBefore": { "type": "integer", "minimum": 0, "description": "Iter 18.2: page-side MutationObserver mutationCount BEFORE driver.act(). Optional/additive — old vault entries without the field validate; readers default the delta to 0." },
+                  "mutationCursorAfter": { "type": "integer", "minimum": 0, "description": "Iter 18.2: same mutationCount AFTER act + settle. Delta is the MutationRecord count observed during the act window — dom-mutation oracle reads this to determine verdict (delta > 0 AND kind=button → ok; otherwise n/a)." },
+                  "oracleResults": {
+                    "type": "array",
+                    "description": "Iter 13 plumbing (Advisor post-BUILD step 3): always empty at iter 13; iter 14 populates when oracle observation lands. Parallel-field design keeps oracle disagreement orthogonal to the act-outcome enum.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["oracle", "verdict"],
+                      "properties": {
+                        "oracle": { "type": "string", "description": "Oracle name (e.g. 'console-error', 'network-error', 'navigation-state', 'dead-end'). EXERCISE_ORACLE_NAMES in src/modes/exerciseOracles.ts is the closed list." },
+                        "verdict": { "enum": ["ok", "violation", "n/a"] },
+                        "observation": { "type": "string", "description": "Human-readable observation note when verdict ∈ {violation, n/a}." },
+                        "meta": { "type": "object", "additionalProperties": true, "description": "Iter 28: structured signal breakdown — each oracle owns its meta schema. The dead-end oracle persists mutationDelta/enterMutationDelta/newUrlPresent/network4xxDelta/network5xxDelta (iter-31 adds network2xxDelta/network3xxDelta) plus a stable elementIdentity tuple {kind, label} for iter-29's cross-state inconsistency oracle to join on. additionalProperties: true at the meta level intentionally — schemas of individual meta payloads live with each oracle (not in SiteMap.json) so adding/refining oracles doesn't ripple through the vault schema." }
+                      }
+                    }
+                  },
+                  "selectorProvenance": {
+                    "type": "string",
+                    "pattern": "^(role-and-label|unlabeled-skipped|ambiguous-skipped|no-match-skipped|n/a|testid|aria-label|text-content-fallback)$",
+                    "description": "Iter 17 — which resolution strategy produced this attempt. Iter-17 closed set: role-and-label | unlabeled-skipped | ambiguous-skipped | no-match-skipped | n/a. Pattern pre-reserves iter-18+ extension members (testid, aria-label, text-content-fallback) per the iter-16.5 forward-compat clause. Iter 19 ACTIVATES \"testid\" — writers may now emit it on attempts that resolved via actByTestId."
+                  },
+                  "testidAttempt": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Iter 19 (Advisor Q2 b'): records the testid resolution attempt outcome when one was made. fellThrough=true means testid was tried but matchedCount=0 or matchedCount>1 (attempt fell through to actByRoleAndLabel). Optional/additive — attempts that never tried testid (no data-testid attribute) don't carry the field.",
+                    "required": ["matchedCount", "fellThrough"],
+                    "properties": {
+                      "matchedCount": { "type": "integer", "minimum": 0 },
+                      "fellThrough": { "type": "boolean" }
+                    }
+                  },
+                  "enterDispatched": {
+                    "type": "boolean",
+                    "description": "Iter 20: textbox Enter-commit primitive. Present ONLY on textbox-kind attempts. true = driver.dispatchKey(ref,\"Enter\") fired without throwing AND all four exclusion guards passed (aria-multiline=true, role=searchbox, type=search, enclosing-form-has-submit-sibling). false = suppressed by any guard OR dispatchKey threw. Optional/additive — iter-17/18.2/19 entries don't carry it."
+                  },
+                  "reDiscoveryStartedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Iter 21 instrumentation: ISO timestamp captured BEFORE the post-act re-discovery settle starts. Present ONLY on the attempt that triggered re-discovery (enterDispatched=true)."
+                  },
+                  "reDiscoveryEndedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Iter 21 instrumentation: ISO timestamp captured AFTER the re-extracted elements have been merged into the discovered set. Together with reDiscoveryStartedAt provides the timing window for the re-discovery pass. Present ONLY on the triggering attempt."
+                  },
+                  "newElementsCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Iter 21 instrumentation: number of NEW interactive elements discovered post-act. iter-22+ tuning uses this as empirical signal for settle-delay calibration. Present ONLY on the triggering attempt (enterDispatched=true)."
+                  },
+                  "mutationCursorAfterType": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Iter 22: intermediate mutation cursor captured between type-fill-settle and Enter-dispatch on textbox attempts that attempted Enter dispatch. Lets the textbox-enter-mutation oracle slice the combined window. Monotonicity invariant: mutationCursorBefore <= mutationCursorAfterType <= mutationCursorAfter."
+                  },
+                  "visibility": {
+                    "enum": ["visible", "hidden"],
+                    "description": "Iter 23: visibility provenance. Present iff the underlying DiscoveredElement carried it. \"hidden\" means the element was discovered via queryHiddenInteractives (eval-bridge supplement that finds CSS-hidden interactive elements Interceptor's inspect tree skips). On the hiddenSkipped path the exercise loop short-circuits without acting; absence is interpreted as visible by all downstream consumers."
+                  },
+                  "hiddenReason": {
+                    "enum": ["display:none", "visibility:hidden", "opacity:0", "aria-hidden"],
+                    "description": "Iter 23: present iff visibility==='hidden'. Closed-enum reason the element was hidden, captured at discovery time by getComputedStyle()-based predicates in buildQueryHiddenInteractivesScript. Lets SiteMap consumers distinguish CSS-removed (display:none) from visually-hidden-but-accessible (visibility:hidden / opacity:0) from accessibility-tree-removed (aria-hidden)."
+                  },
+                  "network4xxCursorBefore": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Iter 24: count of 4xx-status fetch+XHR responses observed BEFORE driver.act(). Optional/additive — pre-iter-24 attempts without the field validate; readers default deltas to 0. Populated by the captureScript fetch+XHR proxy."
+                  },
+                  "network4xxCursorAfter": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Iter 24: count of 4xx-status responses AFTER act + settle. Delta is the 4xx-class network-error count during the act window. The network-error oracle treats delta>0 as a violation with class-naming observation."
+                  },
+                  "network5xxCursorBefore": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Iter 24: count of 5xx-status fetch+XHR responses observed BEFORE driver.act(). Optional/additive."
+                  },
+                  "network5xxCursorAfter": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Iter 24: count of 5xx-status responses AFTER act + settle. Distinct from 4xx because the oracle distinguishes server-error class from client-error class in observation text (verdict is unified 'violation' either way)."
+                  },
+                  "network2xxCursorBefore": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Iter 31: count of 2xx-status fetch+XHR responses observed BEFORE driver.act(). Optional/additive — pre-iter-31 attempts without the field validate; readers default deltas to 0. Used by dead-end oracle's positive-signal OR: delta > 0 means the click was wired to a successful backend round-trip (closes iter-28 silent-200-POST false-positive class)."
+                  },
+                  "network2xxCursorAfter": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Iter 31: count of 2xx-status responses AFTER act + settle. Delta is the 2xx success count during the act window."
+                  },
+                  "network3xxCursorBefore": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Iter 31: count of 3xx-status fetch+XHR responses observed BEFORE driver.act(). Optional/additive."
+                  },
+                  "network3xxCursorAfter": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Iter 31: count of 3xx-status responses AFTER act + settle. Same role as network2xxCursorAfter in the dead-end positive-signal OR — redirects surfacing through the captureScript proxy are still evidence of wired-up behaviour."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://bbta/schemas/v1/DefectEntry.json",
+  "title": "DefectEntry v1.0.0",
+  "description": "One line of DefectLog.jsonl. M1 ships the schema shape; M3 populates oracles + writes the first real entries.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "oracle", "severity", "timestamp", "url"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "version": { "const": "1.0.0" },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Run that produced this defect. Optional for backward-compat with pre-M5 entries; M5+ writers always populate it so 'bbta replay' can locate Runs/<runId>/."
+    },
+    "oracle": {
+      "type": "string",
+      "description": "Name of the oracle that raised this defect (e.g. 'console-error', 'network-4xx', 'dead-end')."
+    },
+    "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "url": { "type": "string", "format": "uri" },
+    "targetUrl": {
+      "type": "string",
+      "description": "For network defects: the specific failing endpoint URL (may be relative). For console defects: typically absent. Captured separately from 'url' so downstream consumers don't have to regex-scrape the message to recover structured data."
+    },
+    "message": {
+      "type": "string",
+      "description": "Human-readable summary of the defect (e.g. 'GET /api/foo → 404')."
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selector": { "type": "string" },
+        "type": { "enum": ["click", "fill", "submit", "navigate", "none"] }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "screenshot": { "type": "string", "description": "Relative path under Defects/<id>/" },
+        "dom": { "type": "string" },
+        "consoleLog": { "type": "string" },
+        "networkHar": { "type": "string" },
+        "replay": { "type": "string" }
+      }
+    },
+    "dismissed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "reason"],
+      "properties": {
+        "at": { "type": "string", "format": "date-time" },
+        "reason": { "type": "string" }
+      }
+    }
+  }
+}

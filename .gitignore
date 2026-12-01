@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env
+.env.local
+*.tsbuildinfo
+
+# Interceptor's default-saved screenshots — driver cleans up but defensive
+interceptor-screenshot-*.png
+
+# Internal build journal / private design doc — not shipped in the OSS repo
+ISA.md
+
+# Local agent-runtime state (session locks etc.)
+.claude/

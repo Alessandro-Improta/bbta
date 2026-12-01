@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://bbta/schemas/v1/FlowRegistry.json",
+  "title": "FlowRegistry v1.0.0",
+  "description": "Named multi-step user flows. 'flows' are approved (used by Regress); 'pending' are discovered-by-Explore awaiting human curation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "flows", "pending"],
+  "properties": {
+    "version": { "const": "1.0.0" },
+    "flows": {
+      "type": "object",
+      "patternProperties": {
+        "^[a-zA-Z0-9_-]+$": { "$ref": "#/definitions/Flow" }
+      }
+    },
+    "pending": {
+      "type": "object",
+      "patternProperties": {
+        "^[a-zA-Z0-9_-]+$": { "$ref": "#/definitions/PendingFlow" }
+      }
+    }
+  },
+  "definitions": {
+    "Step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selector", "action"],
+      "properties": {
+        "selector": { "type": "string", "minLength": 1 },
+        "action": { "enum": ["click", "fill", "submit", "navigate"] },
+        "value": { "type": "string" },
+        "expected": { "type": "string" }
+      }
+    },
+    "Flow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "createdAt", "steps"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "steps": { "type": "array", "items": { "$ref": "#/definitions/Step" } },
+        "baselineDuration": { "type": "number", "minimum": 0 },
+        "appliesIf": { "type": "string" }
+      }
+    },
+    "PendingFlow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["discoveredAt", "steps"],
+      "properties": {
+        "discoveredAt": { "type": "string", "format": "date-time" },
+        "steps": { "type": "array", "items": { "$ref": "#/definitions/Step" } },
+        "suggestedName": { "type": "string" }
+      }
+    }
+  }
+}
